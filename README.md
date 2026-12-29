@@ -2,7 +2,9 @@
 
 A one-minute knight film, rendered on one home PC. 30 shots, 1,440 frames, 1920 x 822, 24 fps.
 
-![The princess and the White Knight](out/thumbnail.png)
+[![Watch The Joust on YouTube](out/thumbnail.png)](https://www.youtube.com/watch?v=4rBNR9SeyA4)
+
+**[▶ Watch the film on YouTube](https://www.youtube.com/watch?v=4rBNR9SeyA4)** (1 minute, with sound)
 
 It is a real 3D film, made in Blender (Cycles), not a clip from an AI video generator. The user directed: story, comments and decisions. Claude (Anthropic), working in Claude Code, wrote the code for the scenes, movement, cameras, light, sound effects and music.
 
