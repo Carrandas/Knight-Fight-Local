@@ -36,3 +36,7 @@ This is the code only, to read and learn from. The models, heads, hair, motion r
 - Horse gallop after Eadweard Muybridge, *Animal Locomotion*, 1887, plates 631 and 652.
 - Horse base model: https://blendswap.com/blend/28627
 - Orchestra: VSCO 2 Community Edition (CC0).
+
+## Licence
+
+The code is under the MIT licence, see `LICENSE`. It does not cover the picture from the film or the material of others named under Credits.
