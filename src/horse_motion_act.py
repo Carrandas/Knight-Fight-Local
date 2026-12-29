@@ -1,0 +1,79 @@
+"""What the horses do in the quiet shots (owner: calm). act(n, name, t) -> (extra body movement for horse_ride, [steps], [events]).
+Body names as in horse_ride: neck + = down and forward, nose + = chin to the chest, look + = to his left, tilt/roll/hip/sho + = right side down, dzf + = forehand up, ear.L/R - = laid back, cockH.L = that hind foot rests on its point.
+A step: (leg, leaves the ground, down again, (metres forward, to the left), height)."""
+from common import *
+def swing(t, pts, f=2.6, d=.5): return spring(spline(t, pts), f, d) if f else spline(t, pts)          # through the moments, a little late, with an overshoot
+def up(t, a, b, c, d=None):
+    """0 up to a, 1 from b to c, 0 from d on"""
+    c, d = (b, c) if d is None else (c, d); return ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)))
+def flick(t, *at):
+    """An ear turns back to a sound within two frames, stays a moment, comes round again more slowly"""
+    r = 0 * t
+    for a in at: r = np.maximum(r, np.interp(t - a, [0, .07, .22, .30, .42], [0, 1, .85, .35, 0]))
+    return r
+def champ(t, a, b, f=2.1): return np.maximum(0, np.sin(2 * np.pi * f * (t - a))) ** .7 * up(t, a, a + .15, b - .15, b)      # chews the bit
+def shiver(t, a, n=.35): return np.sin(2 * np.pi * 8.3 * (t - a)) * up(t, a, a + .08, a + n * .5, a + n)
+def plus(*ds):
+    r = {}
+    for d in ds:
+        for k, v in d.items(): r[k] = r.get(k, 0) + v
+    return r
+def life(n, t, name):
+    """Under everything: breath in ribs and nostrils, the bit, ears each on their own, a tail that swings through"""
+    T = t + shot(n)['start'] / FPS; dark = name == 'darkHorse'; o = 40 if dark else 0; f = .62 if dark or n > 13 else .34; b = np.sin(2 * np.pi * f * T + o); N = lambda s, q: noise(T, 211 + 17 * s + o, q)
+    return {'dz': .005 * b, 'dzf': .005 * b, 'neck': .014 * np.sin(2 * np.pi * f * T + o - .9), 'flare': .55 + .45 * np.sin(2 * np.pi * f * T + o + 1.2) + (.5 if dark else 0), 'jaw': .015 + .035 * np.maximum(0, N(1, 1.1)), 'ear.L': .16 * N(2, .5), 'ear.R': .16 * N(3, .45), 'eyes': .10 * N(6, .7), 'swish': .20 * N(4, .5), 'swish3': .16 * np.roll(N(4, .5), 4), 'swish4': .20 * np.roll(N(4, .5), 7), 'look': .03 * N(5, .3)}
+
+def w1(t):
+    """Dips his head against the rein, is taken up, tosses it, turns an ear and then the whole head to the box; the weight goes over to the other hind leg, the right forefoot scrapes"""
+    left = swing(t, [(0, .15), (.85, .15), (1.45, 1), (4, 1)], 1.6, .55); scrape = up(t, 2.02, 2.20, 2.62)
+    return {'neck': swing(t, [(-.1, .0), (.03, .03), (.42, .36), (.62, .27), (.92, -.27), (1.30, -.02), (1.9, .0), (2.2, .07), (2.48, .17), (2.76, -.19), (3.04, .0), (3.4, -.05)]), 'nose': swing(t, [(0, 0), (.15, 0), (.45, -.16), (.72, .26), (.95, .02), (1.4, .06), (2.3, .06), (2.5, -.04), (2.72, .02), (3.0, .22), (3.4, .12)], 3.), 'look': swing(t, [(0, .04), (1.40, .04), (1.85, -.26), (2.5, -.24), (3.4, -.30)], 1.7, .6), 'tilt': .10 * up(t, .8, .98, 1.3) - .05 * up(t, 1.6, 2., 3.6, 4.),
+        'hip': .055 - .115 * left, 'dy': .02 - .05 * left, 'cockH.L': .55 * ease((t - 1.42) / .3), 'cockH.R': .5 * (1 - ease((t - .75) / .25)), 'dzc': -.008 * up(t, .9, 1.15, 1.5), 'sho': .045 * scrape, 'dx': -.015 * scrape, 'jaw': .10 * up(t, .62, .74, .95) + .06 * champ(t, 1.1, 3.4), 'ear.L': -.8 * flick(t, .30, 2.45) - .15 * up(t, .6, .75, 1.2), 'ear.R': -.75 * flick(t, 1.12) + .1 * ease((t - 1.6) / .2), 'swish': .55 * (up(t, .9, 1.15, 1.45) - .8 * up(t, 1.3, 1.6, 2.1))}, \
+        [('H.L', 1.02, 1.42, (.07, 0), None), ('F.R', 2.02, 2.30, (.20, 0), .17), ('F.R', 2.34, 2.62, (-.17, 0), .03)], [(.95, 'snort', .5), (2.5, 'step', .4)]
+def w3(t):
+    """Stands like a rock for her, and still lives: ears, a slow nod, weight over once; when the men look up he lifts his head too"""
+    k = swing(t, [(0, 0), (1.86, 0), (2.35, 1), (4, 1)], 1.5, .55)
+    return {'neck': swing(t, [(0, -.03), (.55, -.03), (.95, .09), (1.25, .02), (2.5, .0), (2.85, .10), (3.15, -.08), (3.7, -.05)]), 'nose': swing(t, [(0, .06), (.6, .06), (.95, .0), (1.3, .10), (2.85, .02), (3.2, .10), (3.7, .08)]), 'look': swing(t, [(0, -.20), (.9, -.20), (1.35, -.05), (2.2, -.07), (2.6, -.24), (3.7, -.18)], 1.8, .6), 'tilt': .05 * up(t, 1., 1.3, 2.2, 2.6),
+        'hip': -.065 + .13 * k, 'dy': -.028 + .055 * k, 'cockH.L': .5 * (1 - ease((t - 1.8) / .3)), 'cockH.R': .5 * ease((t - 2.3) / .3), 'jaw': .06 * champ(t, .3, 1.4) + .06 * champ(t, 2.2, 3.4), 'ear.L': -.95 * flick(t, .42, 1.62) , 'ear.R': -.95 * flick(t, .98, 2.72) - .25 * up(t, 1.5, 1.6, 2.0, 2.2)}, [], [(2.9, 'snort', .35)]
+def w4(t):
+    """Ears and head go to the enemy a moment before the man's eyes do"""
+    k = ease((t - 1.12) / .5); return {'neck': swing(t, [(0, -.04), (.35, -.04), (.62, .05), (.95, .0), (1.5, -.15), (2.7, -.13)], 2.2), 'nose': swing(t, [(0, .06), (1.1, .08), (1.6, .16), (2.7, .14)]), 'look': swing(t, [(0, -.16), (.95, -.16), (1.3, .02), (2.7, .03)], 2.), 'ear.L': -.85 * flick(t, .22) + .25 * k, 'ear.R': -.85 * flick(t, .70) + .25 * k, 'hip': .055 * (1 - 2 * swing(t, [(-.1, 0), (.85, 0), (1.35, 1), (3, 1)], 1.5, .55)), 'dy': .022 * (1 - 2 * ease((t - .85) / .6)), 'jaw': .05 * champ(t, .1, 1.1) + .08 * up(t, 1.9, 2.05, 2.3), 'flare': .4 * k}, [], []
+def d5(t):
+    """Snatches at the rein, is hauled back with open mouth and flat ears, champs, dances on the spot; when the helmet is on he throws up his head once more and is held"""
+    f = lambda a, b: up(t, a, (a + b) / 2, b); return {'neck': swing(t, [(0, 0), (.06, 0), (.36, .24), (.50, .20), (.76, -.11), (1.05, .02), (1.6, -.02), (2.16, .05), (2.46, -.24), (2.74, .02), (3.1, -.05)], 3., .45), 'nose': swing(t, [(0, .04), (.10, .04), (.38, -.22), (.52, -.12), (.72, .30), (1.0, .16), (1.7, .20), (2.2, .10), (2.44, -.10), (2.72, .30), (3.1, .22)], 3.4, .45), 'look': swing(t, [(0, 0), (.5, .0), (.78, -.10), (1.3, .03), (2.1, .0), (2.46, -.12), (2.9, .0)]), 'tilt': .07 * f(.5, 1.) - .10 * f(2.2, 2.8),
+        'sho': .045 * f(.52, 1.0) - .045 * f(.88, 1.38) + .035 * f(1.3, 1.75) - .05 * f(2.2, 2.7), 'dy': .03 * f(.55, 1.2) - .03 * f(1.1, 1.8) + .03 * f(2.2, 2.9), 'dzf': .022 * f(.55, .9) + .015 * f(.95, 1.3) + .035 * f(2.2, 2.65), 'dx': .05 * f(.1, .7) - .05 * f(.55, 1.2) - .04 * f(2.3, 3.), 'jaw': .13 * up(t, .50, .60, .72, .95) + .09 * champ(t, .95, 2.1, 2.5) + .13 * up(t, 2.36, 2.48, 2.6, 2.85), 'eyes': -.16 * f(.45, 1.) + .14 * f(2.2, 2.8), 'flare': .7 * f(.3, 1.2) + .7 * f(2.3, 3.1), 'shiver': .035 * shiver(t, 1.42),
+        'ear.L': -1.0 * up(t, .48, .56, .85, 1.1) - .7 * flick(t, 1.32) - .9 * up(t, 2.30, 2.40, 2.65, 2.9), 'ear.R': -1.0 * up(t, .50, .60, .80, 1.0) - .7 * flick(t, 1.74) - .9 * up(t, 2.27, 2.38, 2.7, 2.95)}, \
+        [('F.L', .58, .84, (.04, 0), .20), ('F.R', .92, 1.18, (.03, .03), .18), ('F.L', 1.34, 1.58, (-.03, .03), .14), ('F.R', 2.24, 2.56, (.05, 0), .28)], [(.44, 'snort', .9), (2.62, 'snort', .8)]
+def d7(t):
+    """Throws his head up, stamps, is hauled back; comes up off his forelegs, lands stiff, a step back; stands with bent neck, blowing and champing"""
+    f = lambda a, b: up(t, a, (a + b) / 2, b); hop = up(t, .74, .97, 1.22); return {'neck': swing(t, [(0, .04), (.05, .07), (.13, .10), (.34, -.50), (.44, -.44), (.64, .12), (.74, .12), (.98, -.40), (1.10, -.34), (1.30, .06), (1.8, -.05)], 3.6, .5), 'nose': swing(t, [(0, .06), (.10, .08), (.32, -.34), (.44, -.18), (.64, .38), (.78, .20), (.95, -.16), (1.12, .10), (1.28, .40), (1.45, .28), (1.8, .30)], 3.8, .5), 'look': swing(t, [(0, 0), (.12, 0), (.34, .16), (.66, .0), (.96, -.20), (1.3, .03), (1.8, .0)]), 'tilt': .16 * f(.14, .60) - .20 * f(.78, 1.26),
+        'pitch': -.085 * hop - .02 * f(.15, .5), 'dzf': .03 * f(.16, .52) + .15 * hop - .05 * up(t, 1.16, 1.26, 1.46), 'dzc': -.055 * up(t, .66, .86, 1.24) , 'dx': swing(t, [(0, 0), (.18, 0), (.42, .06), (.66, -.03), (.80, .02), (1.10, -.10), (1.35, -.15), (1.8, -.13)]), 'dy': swing(t, [(0, 0), (.2, 0), (.5, .05), (.95, -.05), (1.4, .02), (1.8, 0)]), 'sho': .07 * f(.16, .56) - .05 * f(.50, .84) + .06 * f(1.14, 1.5), 'yaw': swing(t, [(0, 0), (.2, 0), (.55, .05), (1., -.04), (1.4, .02), (1.8, .02)]),
+        'jaw': .17 * up(t, .20, .32, .60, .78) + .16 * up(t, .86, .98, 1.22, 1.38) + .09 * champ(t, 1.3, 1.9, 2.8), 'ear.L': -1.05 * up(t, .14, .24, .62, .78) - 1.05 * up(t, .84, .94, 1.3, 1.5), 'ear.R': -1.05 * up(t, .17, .26, .56, .74) - 1.05 * up(t, .82, .92, 1.36, 1.6), 'swish': .7 * f(.1, .6) - .7 * f(.5, 1.1) + .5 * f(1., 1.6), 'flare': .8 * up(t, .3, .5, 1.6, 2.), 'eyes': .2 * f(.2, .7) - .2 * f(.8, 1.4), 'shiver': .04 * shiver(t, 1.36)}, \
+        [('F.L', .16, .50, (.05, 0), .30), ('F.R', .74, 1.17, (-.10, .02), .36), ('F.L', .78, 1.23, (-.16, 0), .30), ('H.R', 1.26, 1.52, (-.15, 0), .10)], [(.36, 'snort', 1.), (1.24, 'snort', .9), (.50, 'step', .8)]
+def w17(t):
+    """The man hangs out to the right: the back tips under him, a forefoot steps out to hold them both; the lance comes down on the thigh and goes through to the forehand"""
+    f = lambda a, b: up(t, a, (a + b) / 2, b); return {'hip': swing(t, [(-.1, .045), (.18, .065), (.44, .03), (.86, -.035), (1.2, .01), (1.8, .015)], 2.2, .45), 'roll': swing(t, [(-.1, .035), (.20, .050), (.5, .01), (.88, -.028), (1.15, .004), (1.8, 0)], 2.2, .45), 'dy': swing(t, [(-.1, -.03), (.22, -.05), (.6, -.01), (.95, .03), (1.8, 0)], 1.8, .5), 'sho': .045 * f(.26, .62) , 'neck': swing(t, [(-.1, .02), (.16, .02), (.40, -.13), (.66, .04), (1.06, .0), (1.20, .11), (1.44, -.10), (1.8, -.07)], 3., .45), 'nose': swing(t, [(-.1, .05), (.18, .05), (.42, .20), (.7, .06), (1.1, .05), (1.24, .0), (1.46, .22), (1.8, .16)], 3., .5),
+        'look': swing(t, [(-.1, -.05), (.05, -.05), (.30, -.24), (.62, -.18), (1.0, .02), (1.8, .0)]), 'tilt': -.06 * f(.1, .7), 'dzf': -.028 * up(t, 1.06, 1.17, 1.48), 'jaw': .10 * f(.24, .6) + .06 * champ(t, .6, 1.7), 'ear.R': -.75 * flick(t, .10, .92) , 'ear.L': -.75 * flick(t, .36), 'swish': .4 * f(.2, .9)}, [('F.R', .28, .60, (.03, -.09), .13)], [(.58, 'step', .5)]
+def d18(t):
+    """Wood tears beside his ear: he flinches away with flat ears, steps on the spot, is held short; the clang of the visor goes through him once more"""
+    f = lambda a, b: up(t, a, (a + b) / 2, b); return {'neck': swing(t, [(-.1, .04), (.13, .05), (.32, -.20), (.50, -.06), (.72, .06), (.98, -.07), (1.45, -.02), (1.52, -.02), (1.64, -.12), (1.9, -.03)], 3.4, .45), 'nose': swing(t, [(-.1, .08), (.14, .08), (.30, -.10), (.50, .28), (.8, .16), (1.0, .26), (1.5, .20), (1.64, .06), (1.9, .2)], 3.6, .45), 'look': swing(t, [(-.1, -.02), (.12, -.02), (.32, -.24), (.62, -.10), (.9, -.17), (1.3, -.10), (1.52, -.10), (1.64, -.18), (1.9, -.1)], 3.), 'tilt': .10 * f(.14, .6),
+        'sho': -.05 * f(.18, .62) + .05 * f(.54, .98) - .03 * f(.94, 1.3), 'dy': swing(t, [(-.1, 0), (.14, 0), (.36, -.045), (.75, .02), (1.1, -.01), (1.8, 0)]), 'dzf': .03 * f(.18, .5) + .02 * f(.6, .9), 'jaw': .13 * up(t, .30, .42, .6, .8) + .09 * champ(t, .85, 1.7, 2.6), 'ear.L': -1.05 * up(t, .16, .23, .62, .85) - .9 * up(t, 1.51, 1.57, 1.8, 2.), 'ear.R': -1.05 * up(t, .15, .21, .70, .95) - .9 * up(t, 1.50, 1.56, 1.8, 2.), 'eyes': -.2 * f(.15, .7), 'flare': .7 * up(t, .3, .5, 1.6, 2.), 'swish': .5 * f(.2, .7) - .5 * f(.6, 1.2)}, [('F.L', .30, .56, (.0, .05), .17), ('F.R', .64, .92, (-.04, .03), .20)], [(.40, 'snort', .9)]
+def w19(t):
+    """Cannot wait: goes from one hind leg to the other, paws once, bows his neck"""
+    k = swing(t, [(-.1, 0), (.12, 0), (.48, 1), (2, 1)], 1.9, .42); f = lambda a, b: up(t, a, (a + b) / 2, b); return {'hip': .075 - .145 * k, 'roll': .02 - .035 * k, 'dy': -.045 + .085 * k, 'dx': .02 * k, 'cockH.R': .55 * (1 - ease((t - .10) / .22)), 'cockH.L': .5 * ease((t - .62) / .3), 'dzc': -.014 * f(.14, .62), 'neck': swing(t, [(-.1, 0), (.42, .02), (.66, -.28), (.84, -.05), (1.0, .10), (1.4, -.04)], 3.2, .45), 'nose': swing(t, [(-.1, .05), (.5, .05), (.66, -.12), (.88, .28), (1.4, .16)], 3.2, .5), 'look': .24 * f(.50, 1.10), 'sho': .04 * f(.62, 1.06), 'ear.L': -.8 * flick(t, .20), 'ear.R': -.8 * flick(t, .78), 'swish': .8 * f(.10, .60) - .7 * f(.48, 1.05), 'jaw': .1 * f(.6, 1.)}, [('H.R', .30, .62, (.10, 0), None), ('F.R', .70, .98, (.10, 0), .20)], [(.72, 'snort', .5), (.98, 'step', .5)]
+def dark_far(n):
+    """Dark's horse at the far end, small in the picture: a big slow movement is all one can see"""
+    def f(t): a = {1: 1.9, 3: 1.2, 4: 1.75, 6: .9, 17: .5, 19: .62}.get(n, .8); return {'neck': swing(t, [(-.1, .03), (a - .25, .08), (a, -.38), (a + .30, .10), (a + .6, .0), (9, 0)]), 'nose': swing(t, [(-.1, .05), (a - .2, .05), (a, -.2), (a + .3, .3), (a + .7, .15), (9, .15)]), 'sho': .06 * up(t, a, a + .2, a + .5), 'dy': .04 * up(t, a - .1, a + .2, a + .7), 'ear.L': -.9 * up(t, a - .1, a, a + .3, a + .5), 'ear.R': -.9 * up(t, a - .1, a, a + .3, a + .5), 'swish': .6 * up(t, a, a + .3, a + .8)}, [('F.L', a + .02, a + .34, (.04, 0), .28)], []
+    return f
+def reined(t, ph, name):
+    """14: taken up out of the gallop in two pulls: croup down, head high and mouth open, he shakes his neck free and drops into the trot, blowing"""
+    d = 0. if name == 'whiteHorse' else .15; a, b = up(t, .10 + d, .38 + d, .80 + d), up(t, .72 + d, .98 + d, 1.45 + d); w = np.cos(2 * np.pi * 2 * (ph - .42)); k = ease((t - .75 - d) / .5); shake = np.sin(2 * np.pi * 3.1 * (t - 1.12 - d)) * up(t, 1.12 + d, 1.28 + d, 1.45 + d, 1.72 + d)
+    return {'pitch': -.075 * a - .06 * b, 'dzc': -.05 * a - .04 * b, 'neck': -.30 * a - .22 * b + .05 * w * k, 'nose': spring(-.20 * up(t, .05 + d, .20 + d, .36 + d) + .30 * a + .26 * b + .10 * k, 3., .5) + .03 * np.roll(w, 2) * k, 'jaw': .10 * a + .07 * b, 'look': .07 * a - .10 * b + .05 * shake, 'tilt': .10 * shake, 'ears': .35 * k - .35 * a, 'ear.L': -.4 * shake, 'ear.R': .4 * shake, 'swish': .4 * a - .4 * b, 'roll': .02 * a - .02 * b, 'flare': .6 + .5 * np.sin(2 * np.pi * 1.1 * t)}
+def w6(t, tc):
+    """He leans on the rein and is taken up: hind legs under him, croup down, forehand and head up, mouth open; rocks over his feet, gives in the neck and steps back"""
+    s = t - tc; a, b = up(s, -.98, -.76, -.48), up(s, -.50, -.06, .34); rock = np.where(s > 0, np.exp(-np.maximum(s, 0) / .30) * np.sin(np.maximum(s, 0) * 2 * np.pi * 1.5), 0); k = ease((s - .12) / .5)
+    return {'pitch': -.03 * a - .10 * b, 'dzc': -.03 * a - .10 * b, 'dzf': .015 * b - .02 * rock, 'dx': .10 * up(s, -.12, .10, .40) - .16 * k, 'neck': spring(.10 * up(s, -1.2, -1.0, -.8) - .16 * a - .27 * b + .05 * k, 3., .45), 'nose': spring(-.14 * up(s, -1.15, -.95, -.75) + .16 * a + .20 * b + .24 * k, 3., .5), 'look': .06 * a + .20 * b + .05 * k, 'tilt': .06 * b, 'jaw': .05 * a + .07 * b + .05 * champ(s, .25, 1.2), 'ears': -.35 * a - .45 * b + .15 * k, 'roll': .02 * a - .025 * b, 'swish': .6 * b - .5 * k * (1 - ease((s - .6) / .4)), 'flare': 1. * k}
+def w16(t, ph):
+    """Tired walk: nods with every step, lengthens his neck, blows out and shakes himself, then an ear and an eye for the box"""
+    w = np.cos(2 * np.pi * 2 * (ph - .12)); q = 1 - .6 * up(t, .60, .72, 1.05, 1.25); shake = np.sin(2 * np.pi * 3.2 * (t - .66)) * up(t, .60, .76, .96, 1.26); return {'neck': -.055 * w * q + swing(t, [(-.1, .03), (.4, .10), (.62, .14), (1.05, -.02), (1.5, -.04), (2.4, .02)], 2.), 'nose': -.04 * np.roll(w, 2) * q - .10 * up(t, .3, .55, .75) + .04, 'tilt': .13 * shake, 'look': .06 * shake - .14 * up(t, 1.2, 1.6, 2.6, 3.), 'ear.L': -.45 * shake - .7 * flick(t, 1.72), 'ear.R': .45 * shake - .5 * flick(t, .22), 'jaw': .06 * champ(t, 1.0, 2.3), 'flare': .6 + .4 * np.sin(2 * np.pi * .9 * t), 'swish': .35 * np.sin(2 * np.pi * (ph - .2))}
+ACT = {(1, 'whiteHorse'): w1, (3, 'whiteHorse'): w3, (4, 'whiteHorse'): w4, (5, 'darkHorse'): d5, (7, 'darkHorse'): d7, (17, 'whiteHorse'): w17, (18, 'darkHorse'): d18, (19, 'whiteHorse'): w19} | {(n, 'darkHorse'): dark_far(n) for n in (1, 3, 4, 6, 17, 19)}
+def act(n, name, t): x, steps, ev = ACT[n, name](t); return plus(life(n, t, name), x), steps, ev
